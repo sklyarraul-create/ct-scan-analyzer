@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SklyarCt — ИИ-ассистент анализа КТ-снимков</title>
+    <link rel="stylesheet" href="styles.css">
+    <!-- Подключаем иконки Google Material Icons -->
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <!-- Подключаем шрифт Outfit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- Подключаем библиотеку dicom-parser для чтения реальных .dcm файлов -->
+    <script src="https://cdn.jsdelivr.net/npm/dicom-parser/dist/dicomParser.min.js"></script>
+</head>
+<body>
+    <!-- Глобальный перехватчик ошибок для отладки -->
+    <script>
+        window.onerror = function(message, source, lineno, colno, error) {
+            const errDiv = document.createElement('div');
+            errDiv.style.position = 'fixed';
+            errDiv.style.top = '0';
+            errDiv.style.left = '0';
+            errDiv.style.width = '100%';
+            errDiv.style.backgroundColor = '#ff3366';
+            errDiv.style.color = '#ffffff';
+            errDiv.style.padding = '20px';
+            errDiv.style.fontSize = '14px';
+            errDiv.style.fontFamily = 'monospace';
+            errDiv.style.zIndex = '999999';
+            errDiv.style.boxShadow = '0 4px 15px rgba(0,0,0,0.6)';
+            errDiv.style.boxSizing = 'border-box';
+            errDiv.innerHTML = '<h3 style="margin:0 0 10px 0;">🚨 Критическая ошибка JavaScript</h3>' +
+                               '<strong>Сообщение:</strong> ' + message + '<br>' +
+                               '<strong>Файл:</strong> ' + source + '<br>' +
+                               '<strong>Строка/Колонка:</strong> ' + lineno + ':' + colno + '<br>' +
+                               (error && error.stack ? '<details style="margin-top:10px;"><summary>Стек вызовов</summary><pre style="margin-top:5px; white-space:pre-wrap; font-size:12px;">' + error.stack + '</pre></details>' : '');
+            document.body.appendChild(errDiv);
+            return false;
+    </script>
+
+    <!-- Экран авторизации по коду доступа -->
+    <div id="loginOverlay" class="login-overlay">
+        <div class="login-card">
+            <div class="login-icon">
+                <span class="material-icons">lock</span>
+            </div>
+            <h2>Доступ ограничен</h2>
+            <p>Введите код доступа для работы с КТ-исследованиями</p>
+            <div class="code-input-container">
+                <input type="password" id="accessCodeInput" maxlength="4" placeholder="••••" autocomplete="off" autofocus>
+            </div>
+            <div id="loginError" class="login-error">Неверный код доступа</div>
+            <button class="btn btn-primary" id="btnVerifyCode" style="width: 100%; height: 45px; font-weight: 600; margin-top: 15px;">Войти</button>
+        </div>
+    </div>
+
+    <div class="app-container">
+        <!-- Шапка приложения -->
+        <header class="app-header">
+            <div class="header-logo">
+                <span class="material-icons logo-icon">biotech</span>
+                <div class="logo-text">
+                    <h1>SklyarCt</h1>
+                    <span>AI-Assisted DICOM Diagnostics</span>
+                </div>
+            </div>
+
+            <!-- Селектор клинических случаев -->
+            <div class="case-selector-wrapper">
+                <label for="caseSelect">Клинический случай:</label>
+                <div class="custom-select">
+                    <select id="caseSelect">
+                        <option value="case1">Пациент Смирнов А.В. (Очаг в легком / Грудная клетка)</option>
+                        <option value="case2">Пациентка Ковалева Е.Д. (Инсульт / Головной мозг)</option>
+                        <option value="case3">Пациент Петров И.С. (Подозрение на аппендицит / Абдоминальный)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Панель информации о пациенте -->
+            <div class="patient-info-card" id="patientInfo">
+                <div class="info-item">
+                    <span class="info-label">Пациент:</span>
+                    <span class="info-value" id="patName">Смирнов А.В.</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">ID:</span>
+                    <span class="info-value" id="patId">#294-88-CT</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">Пол/Возраст:</span>
+                    <span class="info-value" id="patDemographics">М, 54 года</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">Дата иссл.:</span>
+                    <span class="info-value" id="patDate">27.06.2026</span>
+                </div>
+            </div>
+
+            <div class="header-actions">
+                <button class="btn btn-secondary" id="btnUpload">
+                    <span class="material-icons">upload_file</span>
+                    Загрузить DICOM
+                </button>
+                <input type="file" id="dicomFileInput" style="display: none;" accept=".dcm" multiple>
+            </div>
+        </header>
+
+        <!-- Основная рабочая область -->
+        <main class="app-workspace">
+            
+            <!-- Левая панель: Рабочая зона КТ (Просмотрщик) -->
+            <section class="viewer-section panel">
+                <div class="panel-header">
+                    <div class="panel-title-wrapper">
+                        <span class="material-icons header-icon">visibility</span>
+                        <h2>Рабочая зона КТ</h2>
+                    </div>
+                    <div class="viewer-hud-status" id="viewerStatus">
+                        <span class="badge" id="contrastBadge">ЛЕГКИЙ</span>
+                        <span class="badge" id="toolBadge">ПЕРЕМЕЩЕНИЕ</span>
+                    </div>
+                </div>
+
+                <!-- Контейнер холста КТ -->
+                <div class="canvas-container" id="canvasContainer">
+                    <canvas id="ctCanvas"></canvas>
+                    
+                    <!-- HUD наложение поверх холста -->
+                    <div class="canvas-hud canvas-hud-tl">
+                        <div>SklyarCt v1.0.3</div>
+                        <div id="hudPatientName">Смирнов А.В.</div>
+                        <div id="hudPatientId">#294-88-CT</div>
+                    </div>
+                    <div class="canvas-hud canvas-hud-tr">
+                        <div id="hudWindowing">Окно: Легочное (W:1500 L:-600)</div>
+                        <div id="hudZoom">Масштаб: 100%</div>
+                        <div id="hudSlice">Срез: 25 / 50</div>
+                    </div>
+                    <div class="canvas-hud canvas-hud-bl">
+                        <div id="hudScanner">Рентгеновский КТ-сканер 128-срезовый</div>
+                        <div>120 kV, 250 mAs</div>
+                        <div id="hudOrientation">R</div>
+                        <div id="hudDensity" style="margin-top: 6px; font-weight: bold; color: var(--accent-blue);">
+                            HU: <span id="hudMinHU">-1000</span> / <span id="hudMaxHU">+250</span> / <span id="hudMeanHU">-650</span> (Min/Max/Mean)
+                        </div>
+                    </div>
+                    <div class="canvas-hud canvas-hud-br">
+                        <div id="hudThickness">Толщина среза: 1.0 мм</div>
+                        <div id="hudResolution">Разрешение: 512x512</div>
+                        <div id="hudOrientationL">L</div>
+                    </div>
+
+                    <!-- Индикатор загрузки / обработки снимка -->
+                    <div class="viewer-loader" id="viewerLoader">
+                        <div class="spinner"></div>
+                        <p>ИИ обрабатывает срезы КТ...</p>
+                    </div>
+                </div>
+
+                <!-- Панель управления КТ-просмотрщиком -->
+                <div class="viewer-controls">
+                    <!-- Панель выбора инструментов -->
+                    <div class="control-group">
+                        <span class="group-label">Инструменты:</span>
+                        <button class="control-btn active" id="toolPan" title="Перемещение и Масштаб">
+                            <span class="material-icons">pan_tool</span>
+                        </button>
+                        <button class="control-btn" id="toolRuler" title="Линейка (Измерение)">
+                            <span class="material-icons">straighten</span>
+                        </button>
+                        <button class="control-btn" id="toolContrast" title="Интерактивное окно контрастности">
+                            <span class="material-icons">tonality</span>
+                        </button>
+                        <button class="control-btn active" id="toggleAnnotations" title="Показать/скрыть разметку ИИ">
+                            <span class="material-icons">analytics</span>
+                        </button>
+                        <button class="control-btn" id="resetViewer" title="Сбросить просмотрщик">
+                            <span class="material-icons">restart_alt</span>
+                        </button>
+                        <button class="control-btn" id="tool3d" title="3D Реконструкция (VRT)" style="color: var(--accent-blue-border);">
+                            <span class="material-icons">3d_rotation</span>
+                        </button>
+                    </div>
+
+                    <!-- Пресеты контрастности (Windowing) -->
+                    <div class="control-group">
+                        <span class="group-label">Окно КТ:</span>
+                        <button class="preset-btn active" id="winLung">Легкие</button>
+                        <button class="preset-btn" id="winBone">Кости</button>
+                        <button class="preset-btn" id="winSoft">Мягкие ткани</button>
+                    </div>
+
+                    <!-- Регулятор прокрутки срезов -->
+                    <div class="slice-slider-wrapper">
+                        <button class="control-btn" id="btnCine" title="Автопрокрутка (Пробел)" style="margin-right: 4px;">
+                            <span class="material-icons" id="cineIcon">play_arrow</span>
+                        </button>
+                        <input type="range" id="sliceSlider" min="1" max="50" value="25" class="slice-range">
+                        <div class="slice-text"><span id="currentSliceText">25</span> / <span id="maxSliceText">50</span></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Средняя панель: Результаты ИИ-диагностики -->
+            <section class="findings-section panel">
+                <div class="panel-header">
+                    <div class="panel-title-wrapper">
+                        <span class="material-icons header-icon">psychology</span>
+                        <h2>Анализ ИИ (Ассистент)</h2>
+                    </div>
+                    <span class="status-indicator online" id="aiStatus">Анализ готов</span>
+                </div>
+
+                <div class="panel-body">
+                    <!-- Статистика обнаружений -->
+                    <div class="ai-stats-card">
+                        <div class="stat-item">
+                            <div class="stat-value text-red" id="anomaliesCount">1</div>
+                            <div class="stat-label">Патология</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value text-amber" id="maxConfidence">94.2%</div>
+                            <div class="stat-label">Макс. Уверенность</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="scanQuality">Отличная</div>
+                            <div class="stat-label">Качество скана</div>
+                        </div>
+                    </div>
+
+                    <!-- Список находок ИИ -->
+                    <div class="findings-list-wrapper">
+                        <h3>Выявленные аномалии:</h3>
+                        <div class="findings-list" id="findingsList">
+                            <!-- Заполняется динамически из JS -->
+                        </div>
+                    </div>
+
+                    <!-- Список пользовательских измерений -->
+                    <div class="user-measurements-wrapper">
+                        <h3>Ручные измерения:</h3>
+                        <ul class="measurements-list" id="measurementsList">
+                            <li class="empty-list-msg">Нет ручных измерений. Выберите инструмент "Линейка" для замера.</li>
+                        </ul>
+                    </div>
+
+                    <!-- Профиль плотности ткани HU -->
+                    <div class="user-measurements-wrapper" id="huChartCard" style="display: none; margin-top: 15px;">
+                        <h3>Профиль плотности тканей (HU):</h3>
+                        <canvas id="huProfileChart" style="width: 100%; height: 95px; background: rgba(0, 0, 0, 0.35); border: 1px solid var(--border-color); border-radius: 6px; margin-top: 8px;"></canvas>
+                        <div style="display: flex; justify-content: space-between; font-size: 10px; color: var(--text-secondary); margin-top: 4px; padding: 0 4px; font-family: monospace;">
+                            <span>Старт замера</span>
+                            <span>Центр</span>
+                            <span>Конец замера</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Правая панель: Клинические решения и отчет -->
+            <section class="decision-section panel">
+                <div class="panel-tabs">
+                    <button class="tab-btn active" id="tabClinical">
+                        <span class="material-icons">healing</span>
+                        Рекомендации
+                    </button>
+                    <button class="tab-btn" id="tabKnowledge">
+                        <span class="material-icons">menu_book</span>
+                        База знаний
+                    </button>
+                    <button class="tab-btn" id="tabReport">
+                        <span class="material-icons">description</span>
+                        Заключение КТ
+                    </button>
+                    <button class="tab-btn" id="tabChat">
+                        <span class="material-icons">forum</span>
+                        Чат с ИИ
+                    </button>
+                </div>
+
+                <div class="panel-body tab-content-wrapper">
+                    <!-- ВКЛАДКА 1: Клинические рекомендации -->
+                    <div class="tab-content active" id="contentClinical">
+                        <!-- Блок заболеваний -->
+                        <div class="clinical-card">
+                            <h3>Дифференциальный диагноз</h3>
+                            <div id="diseaseList">
+                                <!-- Динамический список возможных болезней -->
+                            </div>
+                        </div>
+
+                        <!-- Блок плана лечения/ведения пациента -->
+                        <div class="clinical-card highlighted-card">
+                            <h3>Рекомендуемый протокол действий</h3>
+                            <ol class="treatment-steps" id="treatmentSteps">
+                                <!-- Шаги ведения из JS -->
+                            </ol>
+                        </div>
+
+                        <!-- Клинический калькулятор риска / шкала -->
+                        <div class="clinical-card">
+                            <h3>Клиническая шкала риска</h3>
+                            <div class="risk-meter-container">
+                                <div class="risk-bar-bg">
+                                    <div class="risk-bar-fill" id="riskFill" style="width: 72%;"></div>
+                                </div>
+                                <div class="risk-labels">
+                                    <span>Низкий</span>
+                                    <span>Умеренный</span>
+                                    <span class="active" id="riskLevelText">Высокий (72%)</span>
+                                </div>
+                            </div>
+                            <div class="risk-desc" id="riskDescription">
+                                Очаг превышает 8 мм и имеет неровные контуры. Рекомендуется биопсия или динамическое КТ через 3 месяца.
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- ВКЛАДКА 2: База знаний (Научные статьи) -->
+                    <div class="tab-content" id="contentKnowledge">
+                        <div class="clinical-card highlighted-card">
+                            <h3>Научное обоснование</h3>
+                            <p style="font-size:12.5px; line-height:1.6; color:var(--text-secondary);" id="aiScientificRationale">
+                                Загрузка научной базы...
+                            </p>
+                        </div>
+                        <div class="clinical-card">
+                            <h3>Доказательная литература</h3>
+                            <ul class="references-list" id="scientificReferences" style="list-style-type: none; display: flex; flex-direction: column; gap: 10px;">
+                                <!-- Ссылки заполняются из JS -->
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- ВКЛАДКА 2: Редактор заключения -->
+                    <div class="tab-content" id="contentReport">
+                        <div class="report-editor-container">
+                            <label for="reportText">Текст заключения (редактируемый):</label>
+                            <textarea id="reportText" class="report-textarea" spellcheck="false"></textarea>
+                            
+                            <div class="report-actions">
+                                <button class="btn btn-secondary btn-sm" id="btnCopyReport">
+                                    <span class="material-icons">content_copy</span>
+                                    Копировать
+                                </button>
+                                <button class="btn btn-secondary btn-sm" id="btnResetReport">
+                                    <span class="material-icons">undo</span>
+                                    Сбросить
+                                </button>
+                                <button class="btn btn-primary btn-sm" id="btnSaveReport">
+                                    <span class="material-icons">save</span>
+                                    Сохранить отчет
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ВКЛАДКА 4: Чат с ИИ (Ко-пилот) -->
+                    <div class="tab-content" id="contentChat">
+                        <div class="chat-container">
+                            <div class="chat-messages" id="chatMessages">
+                                <div class="chat-message bot">
+                                    <span class="material-icons chat-avatar">smart_toy</span>
+                                    <div class="chat-bubble">
+                                        <strong>SklyarCt Co-pilot:</strong> Приветствую! Я ваш клинический ИИ-ассистент. Выберите один из частых вопросов по текущему КТ-скану ниже или введите свой вопрос.
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="quick-questions-wrapper">
+                                <span class="quick-title">Быстрые вопросы ИИ:</span>
+                                <div class="quick-questions" id="quickQuestions">
+                                    <!-- Кнопки вопросов заполняются из JS -->
+                                </div>
+                            </div>
+                            
+                            <div class="chat-input-wrapper">
+                                <input type="text" id="chatInput" placeholder="Спросить про плотность, диагноз, статьи..." autocomplete="off">
+                                <button class="btn btn-primary" id="btnSendChat" style="padding: 0 16px; min-width: auto; height: 38px; display: flex; align-items: center; justify-content: center;">
+                                    <span class="material-icons" style="margin: 0; font-size: 18px;">send</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+        
+        <!-- Подвал приложения -->
+        <footer class="app-footer">
+            <div class="footer-left">
+                <span class="status-dot green"></span>
+                <span>ИИ-Модель: <strong>SklyarCt Net v2.4 (Chest/Neuro/Abdo)</strong></span>
+            </div>
+            <div class="footer-center">
+                <span>[W/S] Срезы | [Пробел] Автопрокрутка | [1/2/3] Контраст | [ПКМ + Мышь] Перемещение снимка | [R] Сбросить</span>
+            </div>
+            <div class="footer-right">
+                <span>Медицинский тренажер/ассистент</span>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Модальное окно при сохранении/экспорте отчета -->
+    <div class="modal" id="successModal">
+        <div class="modal-content">
+            <span class="material-icons success-icon">check_circle</span>
+            <h2>Отчет успешно сохранен!</h2>
+            <p>Заключение экспортировано в медицинскую карту пациента и локальный лог исследования.</p>
+            <button class="btn btn-primary" id="btnModalClose">Отлично</button>
+        </div>
+    </div>
+
+    <!-- SVG-фильтр для симуляции послойного КТ-морфинга -->
+    <svg style="position: absolute; width: 0; height: 0; pointer-events: none;" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+            <filter id="ctSlicingFilter">
+                <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="3" result="noise" />
+                <feDisplacementMap in="SourceGraphic" in2="noise" scale="0" xChannelSelector="R" yChannelSelector="G" id="displacementMap" />
+            </filter>
+        </defs>
+    </svg>
+
+    <!-- Подключаем JavaScript-логику -->
+    <script src="app.js"></script>
+</body>
+</html>
