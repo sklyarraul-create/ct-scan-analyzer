@@ -457,11 +457,21 @@ const hudMeanHU = document.getElementById("hudMeanHU");
    Инициализация приложения
    ========================================================================== */
 function init() {
-    loadCase(currentCaseKey);
-    initChatForCase();
-    setupEventListeners();
-    setupKeyListeners();
-    resizeCanvas();
+    initDatabase().then(() => {
+        loadCase(currentCaseKey);
+        initChatForCase();
+        setupEventListeners();
+        setupKeyListeners();
+        resizeCanvas();
+        renderArchiveList(); // Отрисовка списка архива при запуске
+    }).catch(err => {
+        console.error("Не удалось запустить локальную базу данных:", err);
+        loadCase(currentCaseKey);
+        initChatForCase();
+        setupEventListeners();
+        setupKeyListeners();
+        resizeCanvas();
+    });
 }
 
 // Загрузка клинического случая (демо)
@@ -1626,6 +1636,40 @@ function setupEventListeners() {
     if (tabKnowledgeBtn) tabKnowledgeBtn.addEventListener("click", () => switchTab("knowledge"));
     if (tabReportBtn) tabReportBtn.addEventListener("click", () => switchTab("report"));
     if (tabChatBtn) tabChatBtn.addEventListener("click", () => switchTab("chat"));
+    
+    const btnOpenArchive = document.getElementById("btnOpenArchive");
+    const archiveModal = document.getElementById("archiveModal");
+    const btnCloseArchiveModal = document.getElementById("btnCloseArchiveModal");
+
+    if (btnOpenArchive && archiveModal) {
+        btnOpenArchive.addEventListener("click", () => {
+            archiveModal.classList.add("active");
+            renderArchiveList();
+        });
+    }
+
+    if (btnCloseArchiveModal && archiveModal) {
+        btnCloseArchiveModal.addEventListener("click", () => {
+            archiveModal.classList.remove("active");
+        });
+    }
+
+    if (archiveModal) {
+        archiveModal.addEventListener("click", (e) => {
+            if (e.target === archiveModal) {
+                archiveModal.classList.remove("active");
+            }
+        });
+    }
+
+    const archiveSearch = document.getElementById("archiveSearch");
+    if (archiveSearch) archiveSearch.addEventListener("input", renderArchiveList);
+
+    const archiveSort = document.getElementById("archiveSort");
+    if (archiveSort) archiveSort.addEventListener("change", renderArchiveList);
+
+    const btnSaveToArchive = document.getElementById("btnSaveToArchive");
+    if (btnSaveToArchive) btnSaveToArchive.addEventListener("click", saveCurrentStudyToDb);
 
     if (btnSendChat) {
         btnSendChat.addEventListener("click", handleCustomQuestion);
@@ -2051,6 +2095,10 @@ function handleDicomUpload(e) {
             // Переключаем рабочую область на DICOM режим
             switchToDicomState();
             initChatForCase();
+            // Автоматически сохраняем загруженное DICOM исследование в локальный архив
+            setTimeout(() => {
+                saveCurrentStudyToDb();
+            }, 500);
         }, 1800);
     });
 }
@@ -2276,15 +2324,20 @@ function handleCustomQuestion() {
 
 // Переключение вкладок в боковой панели
 function switchTab(tabName) {
+    const tabArchiveBtn = document.getElementById("tabArchive");
+    const contentArchive = document.getElementById("contentArchive");
+
     if (tabClinicalBtn) tabClinicalBtn.classList.toggle("active", tabName === "clinical");
     if (tabKnowledgeBtn) tabKnowledgeBtn.classList.toggle("active", tabName === "knowledge");
     if (tabReportBtn) tabReportBtn.classList.toggle("active", tabName === "report");
     if (tabChatBtn) tabChatBtn.classList.toggle("active", tabName === "chat");
+    if (tabArchiveBtn) tabArchiveBtn.classList.toggle("active", tabName === "archive");
 
     if (contentClinical) contentClinical.classList.toggle("active", tabName === "clinical");
     if (contentKnowledge) contentKnowledge.classList.toggle("active", tabName === "knowledge");
     if (contentReport) contentReport.classList.toggle("active", tabName === "report");
     if (contentChat) contentChat.classList.toggle("active", tabName === "chat");
+    if (contentArchive) contentArchive.classList.toggle("active", tabName === "archive");
 }
 
 // Обновление списка ручных измерений
@@ -2446,6 +2499,519 @@ function setWindowPreset(preset) {
     }
     
     render();
+}
+
+// ==========================================================================
+// Логика базы данных исследований (PACS-архив на IndexedDB)
+// ==========================================================================
+let db = null;
+
+function initDatabase() {
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.open("SklyarCtDB", 1);
+        
+        request.onupgradeneeded = function(e) {
+            const database = e.target.result;
+            if (!database.objectStoreNames.contains("studies")) {
+                database.createObjectStore("studies", { keyPath: "id" });
+            }
+        };
+        
+        request.onsuccess = function(e) {
+            db = e.target.result;
+            checkAndImportDemoCases().then(resolve).catch(reject);
+        };
+        
+        request.onerror = function(e) {
+            console.error("Ошибка инициализации IndexedDB:", e.target.error);
+            reject(e.target.error);
+        };
+    });
+}
+
+function checkAndImportDemoCases() {
+    return new Promise((resolve) => {
+        const transaction = db.transaction(["studies"], "readwrite");
+        const store = transaction.objectStore("studies");
+        const request = store.getAll();
+        
+        request.onsuccess = function(e) {
+            const list = e.target.result;
+            if (list.length === 0) {
+                // Если база пустая, импортируем 3 демо-кейса
+                const demo1 = {
+                    id: "demo_case1",
+                    patientName: "Смирнов А.В.",
+                    patientId: "#294-88-CT",
+                    demographics: "М, 54 года",
+                    studyDate: "27.06.2026",
+                    scanner: "128-срезовый КТ-сканер",
+                    thickness: "1.0 мм",
+                    resolution: "1024x1024",
+                    pixelRatio: 0.16,
+                    minHu: -1000,
+                    maxHu: 250,
+                    meanHu: -650,
+                    riskLevel: 72,
+                    riskText: "Высокий (72%)",
+                    riskDesc: "Очаг превышает 8 мм и имеет неровные спекулообразные контуры.",
+                    pathology: {
+                        name: "Очаговое образование легкого (одиночный узел)",
+                        confidence: "94.2%",
+                        location: "Правое легкое, нижняя доля (S10)",
+                        size: "8.4 мм",
+                        x: 390,
+                        y: 575,
+                        radius: 25
+                    },
+                    isDicom: false,
+                    caseKey: "case1",
+                    savedAt: Date.now()
+                };
+                
+                const demo2 = {
+                    id: "demo_case2",
+                    patientName: "Ковалева Е.Д.",
+                    patientId: "#702-14-CT",
+                    demographics: "Ж, 67 лет",
+                    studyDate: "27.06.2026",
+                    scanner: "64-срезовый КТ-сканер",
+                    thickness: "1.5 мм",
+                    resolution: "1024x1024",
+                    pixelRatio: 0.19,
+                    minHu: -10,
+                    maxHu: 120,
+                    meanHu: 38,
+                    riskLevel: 85,
+                    riskText: "Критический (85%)",
+                    riskDesc: "Объем гематомы составляет 24.5 мл. Визуализируется масс-эффект с компрессией левого бокового желудочка.",
+                    pathology: {
+                        name: "Острое внутримозговое кровоизлияние",
+                        confidence: "97.8%",
+                        location: "Левое полушарие, базальные ядра",
+                        size: "34 мм x 26 мм",
+                        x: 400,
+                        y: 644,
+                        radius: 50
+                    },
+                    isDicom: false,
+                    caseKey: "case2",
+                    savedAt: Date.now() - 60000 // на минуту раньше
+                };
+
+                const demo3 = {
+                    id: "demo_case3",
+                    patientName: "Петров И.С.",
+                    patientId: "#511-93-CT",
+                    demographics: "М, 24 года",
+                    studyDate: "27.06.2026",
+                    scanner: "128-срезовый КТ-сканер",
+                    thickness: "2.0 мм",
+                    resolution: "1024x1024",
+                    pixelRatio: 0.22,
+                    minHu: -120,
+                    maxHu: 300,
+                    meanHu: 42,
+                    riskLevel: 90,
+                    riskText: "Высокий (90%)",
+                    riskDesc: "Червеобразный отросток расширен до 11 мм в диаметре, стенки утолщены до 3 мм.",
+                    pathology: {
+                        name: "Острый аппендицит",
+                        confidence: "91.5%",
+                        location: "Правая подвздошная ямка, ретроцекально",
+                        size: "Диаметр 11 мм",
+                        x: 278,
+                        y: 676,
+                        radius: 35
+                    },
+                    isDicom: false,
+                    caseKey: "case3",
+                    savedAt: Date.now() - 120000 // на две минуты раньше
+                };
+                
+                const t2 = db.transaction(["studies"], "readwrite");
+                const s2 = t2.objectStore("studies");
+                s2.put(demo1);
+                s2.put(demo2);
+                s2.put(demo3);
+                t2.oncomplete = () => {
+                    resolve();
+                };
+            } else {
+                resolve();
+            }
+        };
+        request.onerror = () => resolve();
+    });
+}
+
+function saveCurrentStudyToDb() {
+    if (!db) return;
+    
+    let study = {};
+    const timestamp = Date.now();
+    
+    if (dicomState.active) {
+        // Сохранение реальной DICOM-серии
+        const firstSlice = dicomState.slices[0];
+        
+        // Находим срез с патологией
+        let activePathology = null;
+        let activeSliceIdx = dicomState.sliceIndex;
+        
+        for (let i = 0; i < dicomState.slices.length; i++) {
+            if (dicomState.slices[i].pathology) {
+                activePathology = dicomState.slices[i].pathology;
+                activeSliceIdx = i;
+                break;
+            }
+        }
+        
+        study = {
+            id: "dicom_" + firstSlice.patientId.replace(/[^a-zA-Z0-9]/g, "") + "_" + timestamp,
+            patientName: firstSlice.patientName || "Неизвестный Пациент",
+            patientId: firstSlice.patientId || "NO-ID",
+            demographics: firstSlice.demographics || "М, 40 лет",
+            studyDate: firstSlice.studyDate || "28.06.2026",
+            scanner: firstSlice.scanner || "КТ-Сканер",
+            thickness: firstSlice.thickness || "1.0 мм",
+            resolution: `${firstSlice.cols}x${firstSlice.rows}`,
+            pixelRatio: firstSlice.pixelRatio,
+            minHu: firstSlice.minHu,
+            maxHu: firstSlice.maxHu,
+            meanHu: firstSlice.meanHu,
+            riskLevel: activePathology ? 85 : 0, 
+            riskText: activePathology ? "Критический (85%)" : "Норма (0%)",
+            riskDesc: activePathology ? "ИИ обнаружил патологический очаг. Требуется срочная клиническая оценка." : "КТ без видимых очаговых патологий.",
+            pathology: activePathology ? {
+                name: activePathology.name,
+                confidence: activePathology.confidence,
+                location: activePathology.location,
+                size: activePathology.size,
+                x: activePathology.x,
+                y: activePathology.y,
+                radius: activePathology.radius
+            } : null,
+            isDicom: true,
+            sliceIndex: activeSliceIdx,
+            savedAt: timestamp,
+            // Сохраняем все срезы (пиксельные массивы сохраняются в IndexedDB нативно)
+            slices: dicomState.slices.map(s => ({
+                instanceNumber: s.instanceNumber,
+                pixelData: s.pixelData, 
+                rows: s.rows,
+                cols: s.cols,
+                rescaleSlope: s.rescaleSlope,
+                rescaleIntercept: s.rescaleIntercept,
+                windowCenter: s.windowCenter,
+                windowWidth: s.windowWidth,
+                scanner: s.scanner,
+                thickness: s.thickness,
+                pixelRatio: s.pixelRatio,
+                studyDescription: s.studyDescription,
+                minHu: s.minHu,
+                maxHu: s.maxHu,
+                meanHu: s.meanHu,
+                pathology: s.pathology ? { ...s.pathology } : null,
+                sliceOffsetScale: s.sliceOffsetScale,
+                sliceOffsetShiftX: s.sliceOffsetShiftX,
+                sliceOffsetShiftY: s.sliceOffsetShiftY
+            })),
+            userMeasurements: [...userMeasurements],
+            reportText: document.getElementById("reportText") ? document.getElementById("reportText").value : ""
+        };
+    } else {
+        // Сохранение текущего демо-кейса
+        const caseData = clinicalCases[currentCaseKey];
+        study = {
+            id: "demo_" + caseData.patientId.replace(/[^a-zA-Z0-9]/g, "") + "_" + timestamp,
+            patientName: caseData.patientName,
+            patientId: caseData.patientId,
+            demographics: caseData.demographics,
+            studyDate: caseData.studyDate,
+            scanner: caseData.scanner,
+            thickness: caseData.thickness,
+            resolution: caseData.resolution,
+            pixelRatio: caseData.pixelRatio,
+            minHu: caseData.minHu,
+            maxHu: caseData.maxHu,
+            meanHu: caseData.meanHu,
+            riskLevel: caseData.riskLevel,
+            riskText: caseData.riskText,
+            riskDesc: caseData.riskDesc,
+            pathology: { ...caseData.pathology },
+            isDicom: false,
+            caseKey: currentCaseKey,
+            savedAt: timestamp,
+            userMeasurements: [...userMeasurements],
+            reportText: document.getElementById("reportText") ? document.getElementById("reportText").value : ""
+        };
+    }
+    
+    const transaction = db.transaction(["studies"], "readwrite");
+    const store = transaction.objectStore("studies");
+    const request = store.put(study);
+    
+    request.onsuccess = function() {
+        showSuccessModal("КТ успешно сохранено в локальный архив!");
+        renderArchiveList();
+    };
+    
+    request.onerror = function() {
+        alert("Не удалось сохранить КТ в базу данных.");
+    };
+}
+
+function deleteStudyFromDb(id, e) {
+    if (e) e.stopPropagation(); 
+    if (!confirm("Вы действительно хотите удалить это исследование из архива?")) return;
+    
+    const transaction = db.transaction(["studies"], "readwrite");
+    const store = transaction.objectStore("studies");
+    const request = store.delete(id);
+    
+    request.onsuccess = function() {
+        renderArchiveList();
+    };
+}
+
+function renderArchiveList() {
+    const listContainer = document.getElementById("archiveList");
+    if (!listContainer) return;
+    
+    const transaction = db.transaction(["studies"], "readonly");
+    const store = transaction.objectStore("studies");
+    const request = store.getAll();
+    
+    request.onsuccess = function(e) {
+        let list = e.target.result;
+        
+        // Поиск/фильтрация
+        const searchInput = document.getElementById("archiveSearch");
+        const query = searchInput ? searchInput.value.toLowerCase().trim() : "";
+        
+        if (query) {
+            list = list.filter(item => {
+                const nameMatch = item.patientName.toLowerCase().indexOf(query) !== -1;
+                const idMatch = item.patientId.toLowerCase().indexOf(query) !== -1;
+                const diagMatch = item.pathology && item.pathology.name.toLowerCase().indexOf(query) !== -1;
+                return nameMatch || idMatch || diagMatch;
+            });
+        }
+        
+        // Сортировка
+        const sortSelect = document.getElementById("archiveSort");
+        const sortBy = sortSelect ? sortSelect.value : "date_desc";
+        
+        list.sort((a, b) => {
+            if (sortBy === "name_asc") {
+                return a.patientName.localeCompare(b.patientName);
+            } else if (sortBy === "name_desc") {
+                return b.patientName.localeCompare(a.patientName);
+            } else if (sortBy === "date_asc") {
+                return parseDateString(a.studyDate) - parseDateString(b.studyDate);
+            } else if (sortBy === "date_desc") {
+                return parseDateString(b.studyDate) - parseDateString(a.studyDate);
+            } else if (sortBy === "risk_desc") {
+                return b.riskLevel - a.riskLevel;
+            } else if (sortBy === "confidence_desc") {
+                const confA = a.pathology ? parseFloat(a.pathology.confidence) || 0 : 0;
+                const confB = b.pathology ? parseFloat(b.pathology.confidence) || 0 : 0;
+                return confB - confA;
+            } else if (sortBy === "pathology") {
+                const diagA = a.pathology ? a.pathology.name : "";
+                const diagB = b.pathology ? b.pathology.name : "";
+                return diagA.localeCompare(diagB);
+            }
+            return b.savedAt - a.savedAt;
+        });
+        
+        listContainer.innerHTML = "";
+        
+        if (list.length === 0) {
+            listContainer.innerHTML = `
+                <div class="archive-empty">
+                    <span class="material-icons">folder_off</span>
+                    <div>Исследований не найдено.<br><small>Попробуйте изменить поисковый запрос</small></div>
+                </div>
+            `;
+            return;
+        }
+        
+        list.forEach(item => {
+            const card = document.createElement("div");
+            card.className = "archive-card";
+            card.style.cursor = "pointer";
+            card.onclick = () => loadStudyFromArchive(item.id);
+            
+            let riskClass = "risk-low";
+            if (item.riskLevel >= 80) riskClass = "risk-critical";
+            else if (item.riskLevel >= 50) riskClass = "risk-high";
+            
+            const scanType = item.isDicom ? "DICOM Скан" : (
+                item.caseKey === "case1" ? "КТ Легких" : (
+                    item.caseKey === "case2" ? "КТ Мозга" : "КТ Живота"
+                )
+            );
+            
+            const studyDateFormatted = item.studyDate || "—";
+            const pathologyText = item.pathology ? item.pathology.name : "Патологий не обнаружено";
+            const confidenceBadge = item.pathology ? `<span class="archive-badge conf">ИИ: ${item.pathology.confidence}</span>` : "";
+            
+            card.innerHTML = `
+                <div class="archive-card-header">
+                    <div>
+                        <div class="archive-patient-name">${item.patientName}</div>
+                        <div class="archive-patient-id">ID: ${item.patientId}</div>
+                    </div>
+                    <button class="btn btn-secondary btn-sm" style="min-width: 32px; width: 32px; height: 32px; padding: 0;" onclick="deleteStudyFromDb('${item.id}', event)">
+                        <span class="material-icons" style="margin: 0; font-size: 16px; color: var(--accent-red);">delete</span>
+                    </button>
+                </div>
+                
+                <div class="archive-card-meta">
+                    <div class="archive-meta-item">
+                        <span class="material-icons">calendar_today</span>
+                        <span>${studyDateFormatted}</span>
+                    </div>
+                    <div class="archive-meta-item">
+                        <span class="material-icons">grid_on</span>
+                        <span>${scanType} (${item.resolution})</span>
+                    </div>
+                </div>
+                
+                <div class="archive-diag-row">
+                    <strong>Диагноз:</strong> ${pathologyText}
+                </div>
+                
+                <div class="archive-badgerow">
+                    <span class="archive-badge ${riskClass}">${item.riskText || 'Норма'}</span>
+                    ${confidenceBadge}
+                </div>
+            `;
+            
+            listContainer.appendChild(card);
+        });
+    };
+}
+
+function parseDateString(dateStr) {
+    if (!dateStr) return 0;
+    const parts = dateStr.split(".");
+    if (parts.length === 3) {
+        return new Date(parts[2], parts[1] - 1, parts[0]).getTime();
+    }
+    return Date.parse(dateStr) || 0;
+}
+
+function loadStudyFromArchive(id) {
+    if (!db) return;
+    
+    const archiveModal = document.getElementById("archiveModal");
+    if (archiveModal) archiveModal.classList.remove("active");
+    
+    const transaction = db.transaction(["studies"], "readonly");
+    const store = transaction.objectStore("studies");
+    const request = store.get(id);
+    
+    request.onsuccess = function(e) {
+        const item = e.target.result;
+        if (!item) return;
+        
+        stopCine();
+        showLoader(true);
+        vrtPoints = []; // Сброс 3D
+        
+        if (item.isDicom) {
+            // Восстановление реального DICOM-сеанса
+            dicomState.active = true;
+            dicomState.slices = item.slices;
+            dicomState.sliceIndex = item.sliceIndex || 0;
+            currentSlice = dicomState.sliceIndex + 1;
+            maxSlice = dicomState.slices.length;
+            
+            if (sliceSlider) {
+                sliceSlider.min = 1;
+                sliceSlider.max = maxSlice;
+                sliceSlider.value = currentSlice;
+            }
+            if (currentSliceText) currentSliceText.textContent = currentSlice;
+            if (maxSliceText) maxSliceText.textContent = maxSlice;
+            
+            // Восстанавливаем данные пациента в шапке
+            const firstSlice = dicomState.slices[0];
+            if (patName) patName.textContent = firstSlice.patientName;
+            if (patId) patId.textContent = firstSlice.patientId;
+            if (patDemographics) patDemographics.textContent = firstSlice.demographics;
+            if (patDate) patDate.textContent = firstSlice.studyDate;
+            
+            if (hudPatientName) hudPatientName.textContent = firstSlice.patientName;
+            if (hudPatientId) hudPatientId.textContent = firstSlice.patientId;
+            if (hudScanner) hudScanner.textContent = firstSlice.scanner;
+            if (hudThickness) hudThickness.textContent = `Толщина среза: ${firstSlice.thickness}`;
+            if (hudResolution) hudResolution.textContent = `Разрешение: ${firstSlice.cols}x${firstSlice.rows}`;
+            
+            // Загружаем первый срез во временный холст
+            const slice = dicomState.slices[dicomState.sliceIndex];
+            updateDicomOffscreen(slice);
+            updateDicomFindingsUI();
+            updateHuHud(slice.minHu, slice.maxHu, slice.meanHu);
+            
+            // Восстанавливаем линейки
+            userMeasurements = item.userMeasurements || [];
+            updateMeasurementsUI();
+            
+            // Восстанавливаем текст заключения
+            if (document.getElementById("reportText")) {
+                document.getElementById("reportText").value = item.reportText || "";
+            }
+            
+            // Включаем отображение разметки
+            showAnnotations = true;
+            if (toggleAnnotationsBtn) toggleAnnotationsBtn.classList.add("active");
+            
+            // Отрисовка
+            resetTransform(slice.cols, slice.rows);
+            showLoader(false);
+            
+            // Переключаемся на вкладку рекомендаций, чтобы пользователь сразу видел выводы
+            switchTab("clinical");
+            
+        } else {
+            // Восстановление демо-кейса
+            dicomState.active = false;
+            currentCaseKey = item.caseKey;
+            
+            // Загружаем кейс
+            loadCase(item.caseKey);
+            
+            // Дополнительно накатываем сохраненные замеры и отчет из базы данных
+            setTimeout(() => {
+                userMeasurements = item.userMeasurements || [];
+                updateMeasurementsUI();
+                if (document.getElementById("reportText")) {
+                    document.getElementById("reportText").value = item.reportText || "";
+                }
+                showLoader(false);
+                switchTab("clinical");
+            }, 300);
+        }
+    };
+    
+    request.onerror = function() {
+        alert("Не удалось загрузить исследование из базы данных.");
+        showLoader(false);
+    };
+}
+
+// Вспомогательная функция вызова модального окна успеха (копируем логику modalSuccess)
+function showSuccessModal(message) {
+    const successModal = document.getElementById("successModal");
+    if (successModal) {
+        const modalP = successModal.querySelector("p");
+        if (modalP) modalP.textContent = message;
+        successModal.classList.add("active");
+    }
 }
 
 // Запуск с перехватом ошибок инициализации
