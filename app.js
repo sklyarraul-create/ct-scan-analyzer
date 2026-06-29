@@ -243,7 +243,7 @@ const dicomRecommendations = {
 // База данных научных статей
 const scientificDatabase = {
     chest: {
-        rationale: "По критериям **Fleischner Society (2017)** и классификации **Lung-RADS v1.1**, солидные или частично солидные одиночные очаги в легких размером более 8 мм имеют повышенный риск злокачественности (категория 4A/4B). Рекомендуется проведение ПЭТ-КТ для оценки метаболической активности или КТ-контролируемой биопсии. Исследование MacMahon et al. (Radiology, 2017) доказывает необходимость междисциплинарного ведения таких пациентов для минимизации ложноположительных резекций.",
+        rationale: "По критериям **Fleischner Society (2017)** и классификации **Lung-RADS v1.1 / v2022**, солидные или частично солидные одиночные очаги в легких размером более 8 мм имеют повышенный риск злокачественности (категория 4A/4B). Рекомендуется проведение ПЭТ-КТ для оценки метаболической активности или КТ-контролируемой биопсии. Исследование MacMahon et al. (Radiology, 2017) доказывает необходимость междисциплинарного ведения таких пациентов для минимизации ложноположительных резекций.",
         references: [
             {
                 title: "Guidelines for Management of Incidental Pulmonary Nodules Detected on CT Images",
@@ -258,11 +258,32 @@ const scientificDatabase = {
                 journal: "ACR White Paper",
                 year: "2019",
                 doi: "ACR-LungRADS-2019"
+            },
+            {
+                title: "Reduced Lung-Cancer Mortality with Low-Dose Computed Tomographic Screening (NLST)",
+                authors: "National Lung Screening Trial Research Team",
+                journal: "New England Journal of Medicine (NEJM)",
+                year: "2011",
+                doi: "10.1056/NEJMoa1102873"
+            },
+            {
+                title: "Reduced Lung-Cancer Mortality with Volume CT Screening in a Randomized Trial (NELSON)",
+                authors: "de Koning H.J., et al.",
+                journal: "New England Journal of Medicine (NEJM)",
+                year: "2020",
+                doi: "10.1056/NEJMoa1911774"
+            },
+            {
+                title: "The Lung Image Database Consortium (LIDC) and Image Database Resource Initiative (IDRI)",
+                authors: "Armato S.G. 3rd, et al.",
+                journal: "Medical Physics",
+                year: "2011",
+                doi: "10.1118/1.3528204"
             }
         ]
     },
     brain: {
-        rationale: "Согласно руководству **AHA/ASA (2015)** по ведению спонтанных внутримозговых кровоизлияний, объем гематомы (рассчитываемый по формуле A*B*C/2) и степень компрессии боковых желудочков являются ключевыми прогностическими факторами смертности. Объем более 20-30 мл ассоциирован с резким нарастанием отека и дислокации структур мозга, требуя экстренной разгрузочной краниотомии по данным клинического исследования Hemphill et al. (Stroke, 2015).",
+        rationale: "Согласно руководству **AHA/ASA (2015 / 2022)** по ведению спонтанных внутримозговых кровоизлияний, объем гематомы (рассчитываемый по формуле A*B*C/2) и степень компрессии боковых желудочков являются ключевыми прогностическими факторами смертности. Объем более 20-30 мл ассоциирован с резким нарастанием отека и дислокации структур мозга, требуя экстренной разгрузочной краниотомии по данным клинического исследования Hemphill et al. (Stroke, 2015). Исследования INTERACT2 и ATACH-II подтверждают важность снижения АД до <140 мм рт. ст. для контроля роста гематомы.",
         references: [
             {
                 title: "Guidelines for the Management of Spontaneous Intracerebral Hemorrhage",
@@ -277,11 +298,32 @@ const scientificDatabase = {
                 journal: "Stroke",
                 year: "2001",
                 doi: "10.1161/01.str.32.4.891"
+            },
+            {
+                title: "Rapid Blood-Pressure Lowering in Patients with Acute Intracerebral Hemorrhage (INTERACT2)",
+                authors: "Anderson C.S., et al.",
+                journal: "New England Journal of Medicine (NEJM)",
+                year: "2013",
+                doi: "10.1056/NEJMoa1214609"
+            },
+            {
+                title: "Intensive Blood-Pressure Lowering in Patients with Acute Cerebral Hemorrhage (ATACH-II)",
+                authors: "Qureshi A.I., et al.",
+                journal: "New England Journal of Medicine (NEJM)",
+                year: "2016",
+                doi: "10.1056/NEJMoa1603460"
+            },
+            {
+                title: "Early surgery versus initial conservative treatment in patients with spontaneous lobar intracerebral haematomas (STICH II)",
+                authors: "Mendelow A.D., et al.",
+                journal: "Lancet",
+                year: "2013",
+                doi: "10.1016/S0140-6736(13)60986-1"
             }
         ]
     },
     abdomen: {
-        rationale: "При подозрении на острый аппендицит основным КТ-критерием является диаметр червеобразного отростка более 6 мм с утолщением его стенок и инфильтрацией окружающей жировой клетчатки брыжейки, что подтверждается в работе Webb et al. (AJR, 2001). Шкала **Alvarado (1986)** использует сочетание клинических симптомов и визуальных критериев для оценки риска перфорации и принятия экстренных хирургических решений.",
+        rationale: "При подозрении на острый аппендицит основным КТ-критерием является диаметр червеобразного отростка более 6 мм с утолщением его стенок и инфильтрацией окружающей жировой клетчатки брыжейки. В соответствии с рекомендациями **WSES Jerusalem Guidelines (2020)** и критериями **Tokyo Guidelines (TG18)**, КТ с контрастированием является 'золотым стандартом' диагностики абдоминальных воспалительных очагов, существенно снижающим частоту напрасных аппендэктомий.",
         references: [
             {
                 title: "A practical score for the early diagnosis of acute appendicitis",
@@ -296,6 +338,27 @@ const scientificDatabase = {
                 journal: "American Journal of Roentgenology (AJR)",
                 year: "2001",
                 doi: "10.2214/ajr.177.3.1770605"
+            },
+            {
+                title: "Diagnosis and treatment of acute appendicitis: 2020 update of the WSES Jerusalem guidelines",
+                authors: "Di Saverio S., et al.",
+                journal: "World Journal of Emergency Surgery (WJES)",
+                year: "2020",
+                doi: "10.1186/s13017-020-00306-3"
+            },
+            {
+                title: "Tokyo Guidelines 2018: diagnostic criteria and severity grading of acute cholecystitis",
+                authors: "Kiriyama S., et al.",
+                journal: "Journal of Hepato-Biliary-Pancreatic Sciences",
+                year: "2018",
+                doi: "10.1002/jhbp.515"
+            },
+            {
+                title: "Validation of the Appendicitis Inflammatory Response (AIR) Score",
+                authors: "Andersson M., et al.",
+                journal: "Annals of Surgery",
+                year: "2008",
+                doi: "10.1097/SLA.0b013e318187a6a2"
             }
         ]
     }
@@ -1872,6 +1935,14 @@ function handleDicomUpload(e) {
                     const studyDescription = dataSet.string('x0008103e') || "Исследование КТ";
                     
                     const instanceStr = dataSet.string('x00200013');
+                    const imgPosStr = dataSet.string('x00200032');
+                    let sliceLocationZ = 0;
+                    if (imgPosStr) {
+                        const parts = imgPosStr.split("\\");
+                        if (parts.length >= 3) {
+                            sliceLocationZ = parseFloat(parts[2]) || 0;
+                        }
+                    }
 
                     let pixelRatio = 0.4;
                     const pixelSpacingStr = dataSet.string('x00280030');
@@ -1907,6 +1978,7 @@ function handleDicomUpload(e) {
                             parsedSlices.push({
                                 fileName: `${file.name} [Срез ${f + 1}]`,
                                 instanceNumber: (numberOfFrames * fileIdx) + f + 1,
+                                sliceLocationZ: sliceLocationZ - (f * parseFloat(dataSet.string('x00180050') || 1.0)),
                                 pixelData: framePixelData,
                                 rows,
                                 cols,
@@ -1948,6 +2020,7 @@ function handleDicomUpload(e) {
                         parsedSlices.push({
                             fileName: file.name,
                             instanceNumber: (instanceStr && !isNaN(parseInt(instanceStr))) ? parseInt(instanceStr) : fileIdx + 1,
+                            sliceLocationZ,
                             pixelData,
                             rows,
                             cols,
@@ -1985,8 +2058,13 @@ function handleDicomUpload(e) {
             return;
         }
 
-        // Сортируем срезы по их порядковому номеру в серии
-        parsedSlices.sort((a, b) => a.instanceNumber - b.instanceNumber);
+        // Сортируем срезы по их физической Z-координате или порядковому номеру
+        parsedSlices.sort((a, b) => {
+            if (a.sliceLocationZ !== undefined && b.sliceLocationZ !== undefined && a.sliceLocationZ !== b.sliceLocationZ) {
+                return a.sliceLocationZ - b.sliceLocationZ;
+            }
+            return a.instanceNumber - b.instanceNumber;
+        });
         
         // --- Симуляция 3D стопки срезов для одиночных файлов ---
         if (parsedSlices.length === 1) {
@@ -2245,14 +2323,122 @@ function handleCustomQuestion() {
     
     setTimeout(() => {
         let caseKey = dicomState.active ? "uploaded" : currentCaseKey;
-        const data = chatDatabase[caseKey];
-        if (!data) return;
+        const data = chatDatabase[caseKey] || { fallback: "Анализ КТ-исследования завершен. Задайте вопросы про плотность тканей (HU), размер очага, стандарты лечения или научные статьи." };
         
         let answer = "";
         const query = text.toLowerCase();
         
-        // Поиск по ключевым словам
-        if (query.indexOf("плотность") !== -1 || query.indexOf("hu") !== -1 || query.indexOf("хаунсфилд") !== -1) {
+        // ==========================================
+        // 1. НАМЕРЕНИЯ PACS CONTROL (КОМАНДЫ УПРАВЛЕНИЯ)
+        // ==========================================
+        if (query.indexOf("срез") !== -1 && (query.indexOf("патолог") !== -1 || query.indexOf("очаг") !== -1 || query.indexOf("найти") !== -1 || query.indexOf("показать") !== -1 || query.indexOf("перейти") !== -1)) {
+            // Переход на срез с патологией
+            let targetSliceNum = 1;
+            if (dicomState.active) {
+                let targetIdx = dicomState.sliceIndex;
+                for (let i = 0; i < dicomState.slices.length; i++) {
+                    if (dicomState.slices[i].pathology) {
+                        targetIdx = i;
+                        break;
+                    }
+                }
+                dicomState.sliceIndex = targetIdx;
+                targetSliceNum = targetIdx + 1;
+                if (sliceSlider) sliceSlider.value = targetSliceNum;
+                if (currentSliceText) currentSliceText.textContent = targetSliceNum;
+                updateDicomOffscreen(dicomState.slices[targetIdx]);
+            } else {
+                const caseData = clinicalCases[currentCaseKey];
+                targetSliceNum = caseData.targetSlice;
+                currentSlice = targetSliceNum;
+                if (sliceSlider) sliceSlider.value = targetSliceNum;
+                if (currentSliceText) currentSliceText.textContent = targetSliceNum;
+            }
+            render();
+            answer = `<span class="cmd-status-badge">⚙️ PACS-Команда: Перемотка</span><br>Выполнено: Слайдер просмотра КТ автоматически перемещен на **срез #${targetSliceNum}**, на котором ИИ-модель обнаружила патологический очаг.`;
+            
+        } else if (query.indexOf("включи 3d") !== -1 || query.indexOf("покажи 3d") !== -1 || query.indexOf("включи 3д") !== -1 || query.indexOf("покажи 3д") !== -1 || query.indexOf("открой 3d") !== -1) {
+            // Включение 3D VRT
+            vrt3dActive = true;
+            const tool3dBtn = document.getElementById("tool3d");
+            if (tool3dBtn) tool3dBtn.classList.add("active");
+            if (toolPan) toolPan.classList.remove("active");
+            if (toolRuler) toolRuler.classList.remove("active");
+            if (toolContrast) toolContrast.classList.remove("active");
+            if (toolBadge) {
+                toolBadge.textContent = "3D VRT";
+                toolBadge.style.color = "var(--accent-blue-border)";
+            }
+            if (canvas) canvas.style.cursor = "move";
+            vrtPoints = []; // Сброс для генерации
+            render();
+            answer = `<span class="cmd-status-badge">⚙️ PACS-Команда: 3D VRT</span><br>Выполнено: Просмотрщик переключен в режим **3D-реконструкции (Volume Rendering Technique)**. Удерживайте левую кнопку мыши и тяните для вращения модели черепа/скелета.`;
+            
+        } else if (query.indexOf("выключи 3d") !== -1 || query.indexOf("отключи 3d") !== -1 || query.indexOf("верни 2d") !== -1 || query.indexOf("покажи 2d") !== -1 || query.indexOf("отключи 3д") !== -1) {
+            // Выключение 3D VRT
+            vrt3dActive = false;
+            const tool3dBtn = document.getElementById("tool3d");
+            if (tool3dBtn) tool3dBtn.classList.remove("active");
+            setTool("pan");
+            render();
+            answer = `<span class="cmd-status-badge">⚙️ PACS-Команда: 2D Срезы</span><br>Выполнено: 3D режим отключен. Просмотрщик возвращен к стандартному послойному просмотру плоских 2D-срезов.`;
+            
+        } else if (query.indexOf("сбрось") !== -1 || query.indexOf("сброс") !== -1 || query.indexOf("исходный вид") !== -1 || query.indexOf("верни масштаб") !== -1) {
+            // Сброс масштаба
+            resetViewer();
+            answer = `<span class="cmd-status-badge">⚙️ PACS-Команда: Сброс</span><br>Выполнено: Масштаб, положение снимка и углы 3D-вращения сброшены к исходным значениям.`;
+            
+        } else if (query.indexOf("выбери линейку") !== -1 || query.indexOf("включи линейку") !== -1 || query.indexOf("линейка") !== -1 || query.indexOf("замер") !== -1) {
+            // Включение линейки
+            setTool("ruler");
+            answer = `<span class="cmd-status-badge">⚙️ PACS-Команда: Линейка</span><br>Выполнено: Инструмент "Линейка" активирован. Зажмите левую кнопку мыши на КТ-снимке и проведите линию для измерения расстояния (мм) и построения профиля плотности.`;
+            
+        } else if (query.indexOf("выбери перемещение") !== -1 || query.indexOf("включи перемещение") !== -1 || query.indexOf("рука") !== -1 || query.indexOf("скролл") !== -1) {
+            // Включение перемещения
+            setTool("pan");
+            answer = `<span class="cmd-status-badge">⚙️ PACS-Команда: Перемещение</span><br>Выполнено: Инструмент "Перемещение" (рука) активирован. Зажмите ЛКМ и перетаскивайте снимок для сдвига по осям.`;
+            
+        } else if (query.indexOf("выбери контраст") !== -1 || query.indexOf("включи контраст") !== -1 || query.indexOf("яркость") !== -1) {
+            // Включение контраста
+            setTool("contrast");
+            answer = `<span class="cmd-status-badge">⚙️ PACS-Команда: Контраст</span><br>Выполнено: Инструмент "Яркость и Контраст" активирован. Двигайте мышь с зажатой ЛКМ по вертикали (регулирует ширину окна) и горизонтали (регулирует уровень окна).`;
+            
+        // ==========================================
+        // 2. КАЛЬКУЛЯТОР HU ПЛОТНОСТЕЙ (HU Tissue Analyzer)
+        // ==========================================
+        } else if (/\b-?\d+\b/.test(query) && (query.indexOf("плотность") !== -1 || query.indexOf("hu") !== -1 || query.indexOf("хаунсфилд") !== -1 || query.indexOf("число") !== -1 || query.indexOf("значение") !== -1)) {
+            const matches = query.match(/\b-?\d+\b/);
+            const hu = parseInt(matches[0]);
+            
+            let tissueType = "";
+            if (hu < -800) {
+                tissueType = "**Воздух / Легочная паренхима** (сверхнизкая плотность). Норма для легких и воздухоносных полостей.";
+            } else if (hu >= -800 && hu < -150) {
+                tissueType = "**Эмфизематозная / гиповентилируемая легочная ткань**.";
+            } else if (hu >= -120 && hu <= -50) {
+                tissueType = "**Жировая ткань** (низкая плотность). Характерна для липом, подкожно-жирового слоя или сальника.";
+            } else if (hu > -50 && hu < 0) {
+                tissueType = "**Отечная жидкость с жировыми включениями**.";
+            } else if (hu >= 0 && hu <= 15) {
+                tissueType = "**Вода / Спинномозговая жидкость (ликвор)**. Норма для желудочков мозга, простых кист.";
+            } else if (hu > 15 && hu < 30) {
+                tissueType = "**Серозная / белковая жидкость**, транссудат или воспалительный экссудат.";
+            } else if (hu >= 30 && hu <= 45) {
+                tissueType = "**Мягкие ткани / Мышечная ткань / Подострая кровь**.";
+            } else if (hu >= 50 && hu <= 100) {
+                tissueType = "**Свежая излившаяся кровь / Острая гематома** (высокая плотность). Патогномонично для внутричерепных кровоизлияний или гемоперитонеума.";
+            } else if (hu > 100 && hu < 300) {
+                tissueType = "**Контрастированные кровеносные сосуды**, плотная фиброзная ткань или начальная кальцификация.";
+            } else {
+                tissueType = "**Костные структуры / Кальцинаты** (сверхвысокая плотность). Норма для скелета или признак петрификации очагов.";
+            }
+            
+            answer = `🩺 **Анализатор плотности HU:**<br>Введенное число **${hu} HU** по шкале Хаунсфилда классифицируется как: ${tissueType}`;
+
+        // ==========================================
+        // 3. СТАНДАРТНЫЙ ПОИСК КЛИНИЧЕСКИХ ДАННЫХ
+        // ==========================================
+        } else if (query.indexOf("плотность") !== -1 || query.indexOf("hu") !== -1 || query.indexOf("хаунсфилд") !== -1) {
             if (dicomState.active && dicomState.slices.length > 0) {
                 const slice = dicomState.slices[dicomState.sliceIndex];
                 answer = `Попиксельный анализ плотности текущего снимка: Минимальная плотность **${slice.minHu} HU**, Максимальная **${slice.maxHu} HU**, Средняя **${slice.meanHu} HU**. Это полностью соответствует тканевому КТ-профилю исследуемой области.`;
@@ -2290,7 +2476,7 @@ function handleCustomQuestion() {
                 const caseData = clinicalCases[currentCaseKey];
                 answer = `Рекомендованный протокол действий:\n${caseData.treatmentSteps.map((step, i) => `${i+1}. ${step}`).join('\n')}`;
             }
-        } else if (query.indexOf("статьи") !== -1 || query.indexOf("литератур") !== -1 || query.indexOf("ссылк") !== -1 || query.indexOf("doi") !== -1) {
+        } else if (query.indexOf("статьи") !== -1 || query.indexOf("литератур") !== -1 || query.indexOf("ссылк") !== -1 || query.indexOf("doi") !== -1 || query.indexOf("исследовани") !== -1 || query.indexOf("публикац") !== -1 || query.indexOf("доказател") !== -1 || query.indexOf("рки") !== -1 || query.indexOf("nlst") !== -1 || query.indexOf("nelson") !== -1 || query.indexOf("interact") !== -1 || query.indexOf("atach") !== -1 || query.indexOf("stich") !== -1 || query.indexOf("tokyo") !== -1 || query.indexOf("wses") !== -1) {
             let organ = dicomState.active ? "abdomen" : (currentCaseKey === "case1" ? "chest" : (currentCaseKey === "case2" ? "brain" : "abdomen"));
             if (dicomState.active && dicomState.slices.length > 0) {
                 const slice = dicomState.slices[dicomState.sliceIndex];
@@ -2300,7 +2486,8 @@ function handleCustomQuestion() {
                 }
             }
             const db = scientificDatabase[organ];
-            answer = `Диагноз подтверждается следующей научной литературой:\n` + db.references.map(ref => `- *${ref.title}* (${ref.authors}, ${ref.journal}, ${ref.year}) — DOI: ${ref.doi}`).join('\n');
+            answer = `📚 **Обоснование на базе доказательной медицины:**<br>${db.rationale}<br><br>**Международные публикации и КИ:**<br>` + 
+                     db.references.map((ref, idx) => `${idx+1}. **[${ref.title}](https://doi.org/${ref.doi})**<br>&nbsp;&nbsp;&nbsp;&nbsp;*Авторы:* ${ref.authors}<br>&nbsp;&nbsp;&nbsp;&nbsp;*Журнал:* ${ref.journal} (${ref.year}) | DOI: [${ref.doi}](https://doi.org/${ref.doi})`).join('<br><br>');
         } else {
             let temp = data.fallback;
             if (dicomState.active && dicomState.slices.length > 0) {
